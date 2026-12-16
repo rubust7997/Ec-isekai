@@ -21,6 +21,7 @@ import {
 } from '../types/game';
 import { CityLayout, generateConsumable, generateDungeonArtifact, generateEquipment, nextId } from '../utils/generators';
 import {
+  type CharacterEmote,
   drawBitmapGrid,
   drawIsometricCharacter,
   drawIsometricMonster,
@@ -130,6 +131,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
     facingX: 1,
     facingY: 1,
     walkPhase: 0,
+    idlePhase: 0,
+    manualEmote: 'none' as CharacterEmote,
+    manualEmoteTimer: 0,
     attackSwing: 0,
     attackCooldown: 0,
     dashCooldown: 0,
@@ -141,7 +145,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
     particles: [] as Particle[],
     texts: [] as FloatingText[],
     projectiles: [] as Projectile[],
-    companionPositions: [] as { x: number; y: number; atkTimer: number; walkPhase: number; swing: number }[],
+    companionPositions: [] as { x: number; y: number; atkTimer: number; walkPhase: number; swing: number; facingX: number; facingY: number }[],
     warTickAccum: 0,
     hpLocal: props.hp,
     mpLocal: props.mp,
@@ -619,6 +623,16 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             s.py = ny;
           }
         }
+      } else if (k === 't') {
+        const s = simRef.current;
+        const order: CharacterEmote[] = ['shy', 'happy', 'angry', 'none'];
+        const next = order[(order.indexOf(s.manualEmote) + 1) % order.length];
+        s.manualEmote = next;
+        s.manualEmoteTimer = next === 'none' ? 0 : 4.5;
+        if (next !== 'none') {
+          const label = next === 'shy' ? 'Blush!' : next === 'happy' ? 'Sparkle!' : 'Fierce!';
+          addText(s.px, s.py, label, next === 'happy' ? '#F472B6' : next === 'angry' ? '#F87171' : '#7DD3FC', 0.9);
+        }
       } else if (['1', '2', '3', '4'].includes(k)) {
         const idx = parseInt(k, 10) - 1;
         const sk = propsRef.current.activeSkills[idx];
@@ -720,13 +734,18 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
         s.walkPhase = 0;
       }
 
-      if (s.attackSwing > 0) s.attackSwing = Math.max(0, s.attackSwing - dt * 4.5);
+      s.idlePhase += dt;
+      if (s.manualEmoteTimer > 0) {
+        s.manualEmoteTimer = Math.max(0, s.manualEmoteTimer - dt);
+        if (s.manualEmoteTimer === 0) s.manualEmote = 'none';
+      }
+      if (s.attackSwing > 0) s.attackSwing = Math.max(0, s.attackSwing - dt * 3.4);
       if (s.attackCooldown > 0) s.attackCooldown = Math.max(0, s.attackCooldown - dt);
       if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - dt);
 
       // Update companion positions smoothly behind hero
       while (s.companionPositions.length < p.companions.length) {
-        s.companionPositions.push({ x: s.px - 1, y: s.py - 1, atkTimer: 0, walkPhase: 0, swing: 0 });
+        s.companionPositions.push({ x: s.px - 1, y: s.py - 1, atkTimer: 0, walkPhase: 0, swing: 0, facingX: 1, facingY: 1 });
       }
       s.companionPositions.length = p.companions.length;
 
@@ -791,23 +810,39 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             const uy = (nearest.y - cp.y) / minDist;
             cp.x += ux * 3.1 * dt;
             cp.y += uy * 3.1 * dt;
+            cp.facingX = ux - uy;
+            cp.facingY = ux + uy;
             cp.walkPhase += dt * 10;
           } else {
             const followX = s.px - (idx + 1) * 0.9;
             const followY = s.py + (idx % 2 === 0 ? 0.8 : -0.8);
             const fd = Math.hypot(followX - cp.x, followY - cp.y);
             if (fd > 1.1) {
-              cp.x += ((followX - cp.x) / fd) * 3.8 * dt;
-              cp.y += ((followY - cp.y) / fd) * 3.8 * dt;
+              const fx = (followX - cp.x) / fd;
+              const fy = (followY - cp.y) / fd;
+              cp.x += fx * 3.8 * dt;
+              cp.y += fy * 3.8 * dt;
+              cp.facingX = fx - fy;
+              cp.facingY = fx + fy;
               cp.walkPhase += dt * 10;
             } else {
               cp.walkPhase = 0;
+              if (nearest) {
+                const ux = nearest.x - cp.x;
+                const uy = nearest.y - cp.y;
+                cp.facingX = ux - uy;
+                cp.facingY = ux + uy;
+              } else {
+                cp.facingX = s.facingX;
+                cp.facingY = s.facingY;
+              }
             }
           }
 
           if (cp.atkTimer <= 0) {
             if (compNpc.combatArchetype === 'priestess' && s.hpLocal < p.derivedStats.maxHp * 0.8) {
               cp.atkTimer = 3.5;
+              cp.swing = 1;
               const heal = Math.round(12 + p.derivedStats.maxHp * 0.08);
               s.hpLocal = Math.min(p.derivedStats.maxHp, s.hpLocal + heal);
               p.onUpdateVitals(s.hpLocal, s.mpLocal);
@@ -815,6 +850,10 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             } else if (nearest) {
               cp.atkTimer = 1.25;
               cp.swing = 1;
+              const ux = nearest.x - cp.x;
+              const uy = nearest.y - cp.y;
+              cp.facingX = ux - uy;
+              cp.facingY = ux + uy;
               const compDmg = Math.round((p.derivedStats.atk + p.derivedStats.matk) * 0.32);
               if (compNpc.combatArchetype === 'mage' || compNpc.combatArchetype === 'priestess') {
                 s.projectiles.push({
@@ -952,11 +991,17 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
           const followY = s.py + (idx % 2 === 0 ? 0.9 : -0.9);
           const fd = Math.hypot(followX - cp.x, followY - cp.y);
           if (fd > 0.6) {
-            cp.x += ((followX - cp.x) / fd) * 3.8 * dt;
-            cp.y += ((followY - cp.y) / fd) * 3.8 * dt;
+            const fx = (followX - cp.x) / fd;
+            const fy = (followY - cp.y) / fd;
+            cp.x += fx * 3.8 * dt;
+            cp.y += fy * 3.8 * dt;
+            cp.facingX = fx - fy;
+            cp.facingY = fx + fy;
             cp.walkPhase += dt * 10;
           } else {
             cp.walkPhase = 0;
+            cp.facingX = s.facingX;
+            cp.facingY = s.facingY;
           }
         });
       }
@@ -1139,16 +1184,16 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
               weaponStyle: npc.appearance.weaponStyle,
               facingX: dx - dy,
               facingY: dx + dy,
-              walkPhase: Math.sin(timeSec * 2 + x) * 0.2,
+              walkPhase: 0,
               attackSwing: 0,
-              scale: 1.12,
+              scale: 2,
             });
             ctx.save();
             ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             const tag = near ? `[E] Talk: ${npc.name}` : npc.name;
             ctx.fillStyle = near ? '#FBBF24' : npc.isRomanceable ? '#F472B6' : '#CBD5E1';
-            ctx.fillText(tag, iso.sx, iso.sy - 72);
+            ctx.fillText(tag, iso.sx, iso.sy - 118);
             ctx.restore();
           },
         });
@@ -1418,21 +1463,38 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
               armorTint: comp.appearance.outfitColor,
               bootsVisual: comp.appearance.armorVisual,
               weaponStyle: comp.appearance.weaponStyle,
-              facingX: s.facingX,
-              facingY: s.facingY,
+              facingX: cp.facingX,
+              facingY: cp.facingY,
               walkPhase: cp.walkPhase,
               attackSwing: cp.swing,
-              scale: 1.10,
+              idlePhase: s.idlePhase + idx * 0.45,
+              emote:
+                cp.swing > 0.35
+                  ? 'angry'
+                  : comp.affinity >= 75 && cp.walkPhase === 0 && Math.sin(s.idlePhase * 0.8 + idx) > 0.65
+                  ? 'happy'
+                  : 'none',
+              scale: 2,
             });
             ctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = '#93C5FD';
-            ctx.fillText(comp.name.split(' ')[0], iso.sx, iso.sy - 70);
+            ctx.fillText(comp.name.split(' ')[0], iso.sx, iso.sy - 116);
           },
         });
       });
 
-      // Hero with Visible Equipped Armor, Weapon, Offhand, Glow!
+      // Hero with Visible Equipped Armor, Weapon, Offhand, Glow, Living Idle & Emotes!
+      const heroArmorVis = p.equipped.chest ? p.equipped.chest.armorVisual || p.appearance.startingOutfit : 'bare';
+      const heroEmote: CharacterEmote =
+        s.manualEmote !== 'none'
+          ? s.manualEmote
+          : s.attackSwing > 0.35
+          ? 'angry'
+          : heroArmorVis === 'bare' && s.walkPhase === 0 && Math.sin(s.idlePhase * 0.7) > 0.55
+          ? 'shy'
+          : 'none';
+
       drawables.push({
         depth: s.px + s.py,
         draw: () => {
@@ -1446,7 +1508,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             hairColor: p.appearance.hairColor,
             eyeColor: p.appearance.eyeColor,
             cloakColor: p.appearance.cloakColor,
-            armorVisual: p.equipped.chest ? p.equipped.chest.armorVisual || p.appearance.startingOutfit : 'bare',
+            armorVisual: heroArmorVis,
             armorTint: p.equipped.chest?.visualTint,
             bootsVisual: p.equipped.boots ? p.equipped.boots.armorVisual || 'leather' : 'bare',
             bootsTint: p.equipped.boots?.visualTint,
@@ -1463,7 +1525,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             facingY: s.facingY,
             walkPhase: s.walkPhase,
             attackSwing: s.attackSwing,
-            scale: 1.18,
+            idlePhase: s.idlePhase,
+            emote: heroEmote,
+            scale: 2,
           });
         },
       });

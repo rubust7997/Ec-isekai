@@ -1,10 +1,11 @@
 import { DungeonMonster, Rarity } from '../types/game';
 import {
   drawPolishedPixelCharacter,
+  type CharacterEmote,
   type CharacterRenderConfig,
 } from './pixelCharacter';
 
-export type { CharacterRenderConfig };
+export type { CharacterEmote, CharacterRenderConfig };
 export const drawIsometricCharacter = drawPolishedPixelCharacter;
 
 export const ISO_TILE_W = 64;

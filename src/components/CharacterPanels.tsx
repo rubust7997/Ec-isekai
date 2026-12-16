@@ -74,7 +74,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const d = DIRS[previewDirIdx % 8];
-    drawIsometricCharacter(ctx, canvas.width / 2, canvas.height * 0.90, {
+    drawIsometricCharacter(ctx, canvas.width / 2, canvas.height * 0.91, {
       gender: appearance.gender || 'male',
       bodyType: appearance.bodyType,
       heritage: appearance.heritage || 'human',
@@ -100,7 +100,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
       facingY: d.fy,
       walkPhase: 0,
       attackSwing: 0,
-      scale: 2.2,
+      scale: 3.0,
     });
   }, [appearance, equipped, previewDirIdx]);
 
@@ -147,8 +147,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               <div className="flex justify-center mb-3 bg-[#0B0F18] border border-[#222938] rounded-lg py-2">
                 <canvas
                   ref={paperdollRef}
-                  width={186}
-                  height={172}
+                  width={236}
+                  height={226}
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>

@@ -207,13 +207,22 @@ export default function App() {
         ? 'Shadowfang Twinblade'
         : 'Otherworlder Longsword';
 
-    const outfitLabelMap: Record<string, string> = {
-      silk: 'Silk Dancer Garb',
-      cloth: 'Traveller Tunic',
-      leather: 'Scout Crop-Leathers',
-      valkyrie: 'Valkyrie Bikini-Plate',
-      chain: 'Guild Chainmail',
-    };
+    const isMaleHero = (cfg.appearance.gender || 'male') === 'male';
+    const outfitLabelMap: Record<string, string> = isMaleHero
+      ? {
+          silk: 'Prince Open-Silk Vest',
+          cloth: 'Arcane Battlemage Coat',
+          leather: 'Rogue Open-Collar Leathers',
+          valkyrie: 'Gladiator Champion Plate',
+          chain: 'Guild Chainmail',
+        }
+      : {
+          silk: 'Silk Dancer Garb',
+          cloth: 'Traveller Tunic',
+          leather: 'Scout Crop-Leathers',
+          valkyrie: 'Valkyrie Bikini-Plate',
+          chain: 'Guild Chainmail',
+        };
 
     const startingChest =
       cfg.appearance.startingOutfit !== 'bare'
@@ -232,11 +241,32 @@ export default function App() {
             b.armorVisual = cfg.appearance.startingOutfit;
             b.name =
               cfg.appearance.startingOutfit === 'silk'
-                ? 'Silk Ribbon Sandals'
+                ? isMaleHero
+                  ? 'Prince Silk Boots'
+                  : 'Silk Ribbon Sandals'
                 : cfg.appearance.startingOutfit === 'valkyrie'
-                ? 'Valkyrie Greaves'
+                ? isMaleHero
+                  ? 'Gladiator Greaves'
+                  : 'Valkyrie Greaves'
                 : 'Delver Greaves';
             return b;
+          })()
+        : undefined;
+
+    const startingHead =
+      cfg.appearance.startingOutfit !== 'bare' && cfg.appearance.startingOutfit !== 'leather'
+        ? (() => {
+            const h = generateEquipment(1, 0, 'Common', 'head');
+            h.armorVisual = cfg.appearance.startingOutfit;
+            h.name =
+              cfg.appearance.startingOutfit === 'valkyrie'
+                ? 'Valkyrie Winged Tiara'
+                : cfg.appearance.startingOutfit === 'cloth'
+                ? 'Enchantress Pointed Hat'
+                : cfg.appearance.startingOutfit === 'silk'
+                ? 'Silk Hair Ribbon'
+                : 'Vanguard Circlet';
+            return h;
           })()
         : undefined;
 
@@ -280,6 +310,7 @@ export default function App() {
       hotbarSkillIds: [...cfg.skillSet.unlockedSkillIds],
       equipped: {
         mainhand: startingWeapon,
+        ...(startingHead ? { head: startingHead } : {}),
         ...(startingChest ? { chest: startingChest } : {}),
         ...(startingBoots ? { boots: startingBoots } : {}),
       },
@@ -839,6 +870,22 @@ export default function App() {
     return (
       <TitleScreen
         hasSave={hasSave}
+        muted={muted}
+        onToggleMute={() => {
+          const nextMuted = !muted;
+          soundFX.muted = nextMuted;
+          if (nextMuted) soundFX.stopTitleMusic(true);
+          setMuted(nextMuted);
+        }}
+        onClearSave={() => {
+          try {
+            localStorage.removeItem(SAVE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+          setHasSave(false);
+          setGame(null);
+        }}
         onNewGame={() => setScreen('creator')}
         onContinue={handleLoadGame}
       />
