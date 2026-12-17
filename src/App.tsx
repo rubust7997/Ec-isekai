@@ -12,6 +12,7 @@ import {
   PartyBannerSvg,
 } from './components/CityAndGuildPanels';
 import { DerivedCombatStats, IsometricCanvas } from './components/IsometricCanvas';
+import { InGameMenuModal } from './components/InGameMenuModal';
 import { CharacterCreator, TitleScreen } from './components/TitleAndCreator';
 import { WorldMapModal } from './components/WorldMapModal';
 import {
@@ -126,6 +127,7 @@ export default function App() {
   // Modals & Overlays
   const [activeModal, setActiveModal] = useState<
     | null
+    | 'menu'
     | 'world_map'
     | 'inventory'
     | 'skills'
@@ -166,6 +168,30 @@ export default function App() {
       }
     }
   }, [game, screen]);
+
+  // Keyboard toggle for Handheld Adventurer Slate Menu (Escape / Tab / M)
+  useEffect(() => {
+    if (screen !== 'play') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (activeCg) setActiveCg(null);
+        else if (talkingNpcId) setTalkingNpcId(null);
+        else if (activeModal) setActiveModal(null);
+        else setActiveModal('menu');
+      } else if (e.key === 'Tab' || (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey)) {
+        if (e.key === 'Tab') e.preventDefault();
+        if (!talkingNpcId && !pendingArtifact && !activeCg) {
+          setActiveModal((cur) => (cur === 'menu' ? null : 'menu'));
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screen, activeModal, talkingNpcId, pendingArtifact, activeCg]);
 
   const handleLoadGame = () => {
     try {
@@ -947,6 +973,12 @@ export default function App() {
         {/* Zone 3: Navigation & Primary Action */}
         <div className="flex items-center gap-2 shrink-0">
           <button
+            onClick={() => setActiveModal('menu')}
+            className="px-3 py-1.5 text-xs font-semibold bg-[#1E273B] hover:bg-[#2A3754] border border-[#D4A34B]/60 text-[#F5EFE6] rounded-md cursor-pointer whitespace-nowrap"
+          >
+            Menu [Esc]
+          </button>
+          <button
             onClick={() => setActiveModal('inventory')}
             className="px-3 py-1.5 text-xs font-medium bg-[#181D2B] hover:bg-[#232A3E] border border-[#2B3345] rounded-md cursor-pointer whitespace-nowrap"
           >
@@ -1195,6 +1227,146 @@ export default function App() {
       </footer>
 
       {/* Modals */}
+      {activeModal === 'menu' && (
+        <InGameMenuModal
+          appearance={game.appearance}
+          equipped={game.equipped}
+          inventoryEquip={game.inventoryEquip}
+          consumables={game.consumables}
+          derived={derivedStats}
+          stats={game.stats}
+          statPoints={game.statPoints}
+          skillPoints={game.skillPoints}
+          level={game.level}
+          xp={game.xp}
+          hp={game.hp}
+          mp={game.mp}
+          hunger={game.hunger}
+          gold={game.gold}
+          day={game.day}
+          timeOfDay={timeOfDay}
+          cityName={currentCity.name}
+          guildRank={guildRank}
+          banner={game.banner}
+          faction={playerFaction}
+          title={summonedTitle}
+          trait={innateTrait}
+          npcs={game.npcs}
+          companions={game.companions}
+          illnesses={game.illnesses}
+          buffs={game.buffs}
+          quests={game.quests}
+          storyChapter={game.storyChapter}
+          dungeonsCleared={game.dungeonsCleared}
+          artifactsHandled={game.artifactsHandled}
+          warsContested={game.warsContested}
+          worldLogs={game.worldLogs}
+          muted={muted}
+          onSpendStat={(stat) => {
+            setGame((prev) =>
+              prev && prev.statPoints > 0
+                ? { ...prev, statPoints: prev.statPoints - 1, stats: { ...prev.stats, [stat]: prev.stats[stat] + 1 } }
+                : prev
+            );
+          }}
+          onEquip={(item) => {
+            setGame((prev) => {
+              if (!prev) return prev;
+              const prevEquipped = prev.equipped[item.slot];
+              const inv = prev.inventoryEquip.filter((i) => i.id !== item.id);
+              if (prevEquipped) inv.unshift(prevEquipped);
+              return { ...prev, equipped: { ...prev.equipped, [item.slot]: item }, inventoryEquip: inv };
+            });
+          }}
+          onUnequip={(slot) => {
+            setGame((prev) => {
+              if (!prev) return prev;
+              const cur = prev.equipped[slot];
+              if (!cur) return prev;
+              const nextEq = { ...prev.equipped };
+              delete nextEq[slot];
+              return { ...prev, equipped: nextEq, inventoryEquip: [cur, ...prev.inventoryEquip] };
+            });
+          }}
+          onUseConsumable={(cid) => {
+            setGame((prev) => {
+              if (!prev) return prev;
+              const item = prev.consumables.find((c) => c.id === cid);
+              if (!item) return prev;
+              const hp = Math.min(derivedStats.maxHp, prev.hp + (item.healHp || 0));
+              const mp = Math.min(derivedStats.maxMp, prev.mp + (item.healMp || 0));
+              const hunger = Math.min(100, prev.hunger + (item.restoreHunger || 0));
+              let illnesses = prev.illnesses;
+              if (item.curesIllness === 'all') illnesses = [];
+              else if (item.curesIllness) illnesses = illnesses.filter((i) => i.id !== item.curesIllness);
+
+              let buffs = prev.buffs;
+              if (item.buffEffect) {
+                const eff = item.buffEffect;
+                buffs = [
+                  ...buffs.filter((b) => b.id !== eff.id),
+                  {
+                    id: eff.id,
+                    name: eff.name,
+                    atkBonus: eff.atkBonus || 0,
+                    defBonus: eff.defBonus || 0,
+                    critBonus: eff.critBonus || 0,
+                    hpRegen: eff.hpRegen || 0,
+                    xpMultiplier: eff.xpMultiplier || 1,
+                    remainingTicks: eff.durationTicks,
+                  },
+                ];
+              }
+              const consumables = prev.consumables
+                .map((c) => (c.id === cid ? { ...c, quantity: c.quantity - 1 } : c))
+                .filter((c) => c.quantity > 0);
+              showToast(`Used ${item.name}.`);
+              return { ...prev, hp, mp, hunger, illnesses, buffs, consumables };
+            });
+          }}
+          onToggleCompanion={(npcId) => {
+            setGame((prev) => {
+              if (!prev) return prev;
+              const exists = prev.companions.includes(npcId);
+              if (exists) return { ...prev, companions: prev.companions.filter((id) => id !== npcId) };
+              if (prev.companions.length >= 2) {
+                showToast('Party limit is 2 active companions. Dismiss one first.');
+                return prev;
+              }
+              return { ...prev, companions: [...prev.companions, npcId] };
+            });
+          }}
+          onClaimQuest={(qid) => {
+            setGame((prev) => {
+              if (!prev) return prev;
+              const q = prev.quests.find((item) => item.id === qid);
+              if (!q || !q.completed || q.claimed) return prev;
+              const nextGp = prev.guildPoints + q.rewardGuildPoints;
+              const quests = prev.quests.map((item) => (item.id === qid ? { ...item, claimed: true } : item));
+              const allDone = quests.every((item) => item.claimed);
+              return {
+                ...prev,
+                gold: prev.gold + q.rewardGold,
+                xp: prev.xp + q.rewardXp,
+                guildPoints: nextGp,
+                quests: allDone ? generateGuildQuests(guildRank) : quests,
+              };
+            });
+          }}
+          onOpenSubModal={(modal) => setActiveModal(modal)}
+          onToggleMute={() => {
+            const nextMuted = !muted;
+            soundFX.muted = nextMuted;
+            setMuted(nextMuted);
+          }}
+          onReturnTitle={() => {
+            setActiveModal(null);
+            setScreen('title');
+          }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
       {activeModal === 'world_map' && (
         <WorldMapModal
           cities={game.cities}

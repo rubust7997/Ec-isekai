@@ -621,7 +621,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onConfirm, o
   const [selectedTrait, setSelectedTrait] = useState<InnateTrait>(INNATE_TRAITS[0]);
   const [selectedSkillSet, setSelectedSkillSet] = useState<StartingSkillSet>(STARTING_SKILL_SETS[0]);
   const [selectedFactionId, setSelectedFactionId] = useState<string>(INITIAL_FACTIONS[0].id);
-  const [previewPose, setPreviewPose] = useState<'auto' | 'idle' | 'walk' | 'attack' | 'emote'>('auto');
+  const [previewPose, setPreviewPose] = useState<'auto' | 'idle' | 'walk' | 'attack' | 'emote'>('idle');
   const [previewDirIdx, setPreviewDirIdx] = useState<number>(-1); // -1 = spin all 8 directions
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -678,7 +678,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onConfirm, o
           ? 'shy'
           : 'none';
 
-      drawIsometricCharacter(ctx, canvas.width / 2, canvas.height * 0.93, {
+      drawIsometricCharacter(ctx, canvas.width / 2, canvas.height * 0.95, {
         gender: appearance.gender || 'male',
         bodyType: appearance.bodyType,
         heritage: appearance.heritage || 'human',
@@ -735,7 +735,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onConfirm, o
               <canvas
                 ref={previewCanvasRef}
                 width={320}
-                height={328}
+                height={344}
                 style={{ imageRendering: 'pixelated' }}
               />
               <div className="flex flex-wrap items-center justify-center gap-1 mt-2">
@@ -782,7 +782,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onConfirm, o
                 ))}
               </div>
               <div className="text-xs text-[#9CA3AF] mt-1.5">
-                64×64 8-Dir Ecchi Pixel Sprite · {selectedSkillSet.startingWeapon.toUpperCase()}
+                Fantasy Pixel Anime · {selectedSkillSet.startingWeapon.toUpperCase()}
               </div>
             </div>
 

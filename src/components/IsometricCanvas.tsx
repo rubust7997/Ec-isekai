@@ -1193,7 +1193,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             ctx.textAlign = 'center';
             const tag = near ? `[E] Talk: ${npc.name}` : npc.name;
             ctx.fillStyle = near ? '#FBBF24' : npc.isRomanceable ? '#F472B6' : '#CBD5E1';
-            ctx.fillText(tag, iso.sx, iso.sy - 118);
+            ctx.fillText(tag, iso.sx, iso.sy - 104);
             ctx.restore();
           },
         });
@@ -1479,7 +1479,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = (props) => {
             ctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = '#93C5FD';
-            ctx.fillText(comp.name.split(' ')[0], iso.sx, iso.sy - 116);
+            ctx.fillText(comp.name.split(' ')[0], iso.sx, iso.sy - 104);
           },
         });
       });
